@@ -1,6 +1,6 @@
 # DROP-IT
 
-English · [简体中文](README.md)
+English · [简体中文](README.md) · [Changelog](CHANGELOG.md#english)
 
 **One canvas to replace all your bookmarks. Save any content from any platform.**
 

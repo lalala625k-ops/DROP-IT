@@ -1,6 +1,6 @@
 # DROP-IT
 
-[English](README.en.md) · 简体中文
+[English](README.en.md) · 简体中文 · [更新日志](CHANGELOG.md)
 
 **一张画布，替代所有收藏夹，收藏任意平台的任意内容。**
 
