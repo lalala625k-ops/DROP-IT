@@ -9,6 +9,7 @@ import { linkCardDetail } from '../utils/linkCardDetail';
 import { getThumbnailUrl } from '../utils/thumbnail';
 import { revealSource, sourceError } from '../utils/fileSource';
 import { StableImage } from './card/StableImage';
+import { branchShadow, INK } from '../utils/branchColors';
 
 export type { ResizeHandleDirection };
 
@@ -28,10 +29,11 @@ interface CardComponentProps {
   onStartScale: (card: Card, startClientX: number, startWidth: number, startHeight: number) => void;
   onStartResize: (card: Card, handle: ResizeHandleDirection, e: React.MouseEvent) => void;
   isTinyThumbnail?: boolean;
-  useCanvasImage?: boolean;
   highQualityImage?: boolean;
   crispRender?: boolean;
   contentScale: number;
+  imageItemNumber?: number;
+  imageItemCount?: number;
   onHoverStart?: () => void;
   onHoverEnd?: () => void;
   onDescriptionHoverStart?: () => void;
@@ -44,7 +46,7 @@ const CardComponentInner: React.FC<CardComponentProps> = ({
   isSelected,
   isDragging = false,
   showSelectionControls,
-  parentHighlighted = false,
+  parentHighlighted,
   accentColor,
   onSelect,
   onUpdate,
@@ -55,10 +57,10 @@ const CardComponentInner: React.FC<CardComponentProps> = ({
   onStartScale,
   onStartResize,
   isTinyThumbnail = false,
-  useCanvasImage = false,
   highQualityImage = false,
   crispRender = false,
   contentScale,
+  imageItemNumber, imageItemCount,
   onHoverStart,
   onHoverEnd,
   onDescriptionHoverStart,
@@ -70,7 +72,7 @@ const CardComponentInner: React.FC<CardComponentProps> = ({
   const [editingTextSize, setEditingTextSize] = useState<{ width: number; height: number } | null>(null);
   const pointerDownPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const wasSelectedAtPointerDownRef = useRef(false);
-  const usesLinkCardVisual = card.type === 'image' || (card.type === 'web' && !!card.image);
+  const usesMediaCard = card.type === 'image' || card.type === 'web';
   const descriptionTooltip = card.type === 'web'
     ? linkCardDetail(card).tooltip : card.description?.trim() || '';
   const canShowDescription = !!descriptionTooltip;
@@ -154,26 +156,19 @@ const CardComponentInner: React.FC<CardComponentProps> = ({
       data-card-id={card.id}
       data-selected={isSelected ? 'true' : 'false'}
       title={isTinyThumbnail ? card.headerTitle || card.title || card.content?.slice(0, 80) || '便签缩略图' : undefined}
-      className={`absolute rounded-none select-none group bg-paper text-ink transition-colors ${
-        card.type === 'text'
-          ? `border-0 ${showSelectionControls ? 'z-30' : ''}`
-          : usesLinkCardVisual
-            ? 'border-0'
-          : showSelectionControls ? 'border-2 border-ink z-30' : 'border border-ink hover:border-2'
-      }`}
+      className={`absolute select-none group bg-paper text-ink transition-colors ${usesMediaCard ? 'rounded-[4px]' : 'rounded-none'} ${
+        card.type === 'text' || usesMediaCard ? 'border-0' : 'border border-ink'
+      } ${showSelectionControls ? 'z-30' : ''}`}
         style={{
         transform: `translate(${card.x}px, ${card.y}px)`,
         willChange: isDragging ? 'transform' : undefined,
         width: `${displayCard.width}px`,
         height: `${displayCard.height}px`,
         zIndex: card.zIndex,
-        backgroundColor: handoffPending && card.image ? 'transparent' : useCanvasImage ? 'transparent' : undefined,
-        '--branch-color': accentColor,
+        backgroundColor: handoffPending && card.image ? 'transparent' : undefined,
         borderColor: accentColor,
-        outline: parentHighlighted ? '3px solid #1d1d1d'
-          : usesLinkCardVisual && showSelectionControls ? '2px solid #1d1d1d'
-          : card.type === 'text' ? `${showSelectionControls ? 2 : 1}px solid ${showSelectionControls ? '#1d1d1d' : accentColor || '#1d1d1d'}` : undefined,
-        outlineOffset: parentHighlighted ? '2px' : undefined,
+        outline: card.type === 'text' ? `1px solid ${accentColor || INK}` : undefined,
+        boxShadow: isSelected || parentHighlighted ? branchShadow(accentColor) : undefined,
       } as React.CSSProperties}
       onMouseDown={handleMouseDown}
       onDoubleClick={(e) => {
@@ -188,8 +183,8 @@ const CardComponentInner: React.FC<CardComponentProps> = ({
       onMouseLeave={handleMouseLeave}
     >
       {isTinyThumbnail ? (
-        <div className={`h-full w-full overflow-hidden ${useCanvasImage || (handoffPending && !!card.image) ? 'bg-transparent' : 'bg-paper'} pointer-events-none`}>
-          {card.image && card.type !== 'text' && !isFeishuUrl(card.url) && !useCanvasImage ? (
+        <div className={`h-full w-full overflow-hidden rounded-[inherit] ${handoffPending && card.image ? 'bg-transparent' : 'bg-paper'} pointer-events-none`}>
+          {card.image && card.type !== 'text' && !isFeishuUrl(card.url) ? (
             <StableImage
               src={getThumbnailUrl(card.image, card.thumbnail) || card.image}
               alt=""
@@ -200,26 +195,26 @@ const CardComponentInner: React.FC<CardComponentProps> = ({
               decoding="async"
               fetchPriority={crispRender ? 'high' : 'auto'}
             />
-          ) : !useCanvasImage ? (
+          ) : (
             <div className="flex h-full w-full flex-col justify-center gap-[2px] p-[2px]">
               <span className="h-[2px] w-3/4 bg-ink" />
               <span className="h-[2px] w-full bg-ink/50" />
               <span className="h-[2px] w-2/3 bg-ink/50" />
             </div>
-          ) : null}
+          )}
         </div>
       ) : (
         <div className="absolute left-0 top-0"
           style={{ width: `calc(100% / ${contentScale})`, height: `calc(100% / ${contentScale})`,
             transform: `scale(${contentScale})`, transformOrigin: 'top left' }}>
           <FloatingHeaderTitle card={card} contentScale={contentScale} isSelected={isSelected} onSelect={onSelect} onUpdate={onUpdate} />
-          <CardBodyContent card={displayCard} isSelected={isSelected} canvasImage={useCanvasImage}
+          <CardBodyContent card={displayCard} isSelected={isSelected}
             highQualityImage={highQualityImage} crispRender={crispRender} onUpdate={onUpdate}
             onTextEdit={onTextEdit} onTextEditStart={onTextEditStart}
             onTextEditingSize={setEditingTextSize}
             onWebLinkClick={handleWebLinkClick} onAutoSize={onAutoSize} contentScale={contentScale}
             onDescriptionHoverStart={handleDescriptionHoverStart} onDescriptionHoverEnd={handleDescriptionHoverEnd}
-            handoffPending={handoffPending} />
+            handoffPending={handoffPending} imageItemNumber={imageItemNumber} imageItemCount={imageItemCount} />
           {card.isParsing && ((card.type === 'image' && (!!card.image || !card.url)) || card.type === 'file') && (
             <div role="status" aria-live="polite"
               className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-2 bg-paper/90 text-ink pointer-events-none">
@@ -261,7 +256,6 @@ export const CardComponent = memo(CardComponentInner, (previous, next) =>
   previous.accentColor === next.accentColor &&
   previous.contentScale === next.contentScale &&
   previous.isTinyThumbnail === next.isTinyThumbnail &&
-  previous.useCanvasImage === next.useCanvasImage &&
   previous.highQualityImage === next.highQualityImage &&
   previous.crispRender === next.crispRender &&
   previous.onHoverStart === next.onHoverStart && previous.onHoverEnd === next.onHoverEnd &&

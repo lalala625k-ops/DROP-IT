@@ -3,7 +3,7 @@ import { Card, Group, Viewport } from '../types';
 import { bundleDisplayBounds, bundleDisplayOutlinePoints, bundleOutlinePoints } from '../utils/bundleGeometry';
 import { cardVisualBounds } from '../utils/cardBounds';
 import { clamp, MIN_CANVAS_ZOOM } from '../utils/canvas';
-import { linkEndpoints } from '../utils/linkEndpoints';
+import { linkEndpoints, trimLinkEndpoints } from '../utils/linkEndpoints';
 import { buildOriginGeometries } from '../utils/originGeometry';
 import { originFrame } from '../utils/originFrame';
 import { ORIGIN_STROKE_WIDTH } from '../utils/originStroke';
@@ -68,7 +68,8 @@ export const MinimapNav: React.FC<MinimapNavProps> = ({
       const parentId = bundleIds.has(node.id) ? getBundleParentIds(mapCards, node as Group)[0] : (node as Card).groupId;
       if (!parentId) return [];
       const endpoints = linkEndpoints(parentId, node.id, mapCards, mapGroups, origins, lookup);
-      return endpoints ? [{ key: `${node.id}-${parentId}`, parentId, ...endpoints }] : [];
+      const line = endpoints && trimLinkEndpoints(endpoints.start, endpoints.end);
+      return line ? [{ key: `${node.id}-${parentId}`, parentId, ...line }] : [];
     });
   }, [mapCards, mapGroups, origins, membersByBundle]);
   const dragStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -227,7 +228,7 @@ export const MinimapNav: React.FC<MinimapNavProps> = ({
           <line key={key}
             x1={offsetX + (parent.x - minX) * scale} y1={offsetY + (parent.y - minY) * scale}
             x2={offsetX + (child.x - minX) * scale} y2={offsetY + (child.y - minY) * scale}
-            stroke={branchStroke(inheritedColors.get(parentId))} strokeOpacity="0.8" strokeWidth="1" strokeDasharray="2 2" />
+            stroke={branchStroke(inheritedColors.get(parentId))} strokeOpacity="0.8" strokeWidth="2" />
         ))}
       </svg>
 

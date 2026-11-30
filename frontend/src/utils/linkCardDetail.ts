@@ -12,6 +12,17 @@ export function videoCardPlatform(url?: string): 'bilibili' | 'youtube' | undefi
   return undefined;
 }
 
+const legacyAuthorPattern = /^(?:UP主\s*\/\s*频道)[:：]\s*(.+)$/u;
+
+export function cardAttribution(card: Card): string {
+  const author = card.author?.trim() || legacyAuthorPattern.exec(card.description?.trim() || '')?.[1]?.trim();
+  if (author) return author;
+  if (card.fileSource) return card.fileSource.name;
+  if (!card.url) return '本地图片';
+  try { return new URL(card.url).hostname.replace(/^www\./i, '') || '网站'; }
+  catch { return '网站'; }
+}
+
 export function linkCardDetail(card: Card) {
   if (card.type !== 'web') return { text: '', tooltip: '' };
   let host = '';
@@ -24,7 +35,7 @@ export function linkCardDetail(card: Card) {
     return { text, tooltip: text };
   }
   // Older YouTube cards stored only this author string, without a synopsis.
-  const legacyAuthor = /^(?:UP主\s*\/\s*频道):\s*(.+)$/u.exec(description);
+  const legacyAuthor = legacyAuthorPattern.exec(description);
   return {
     text: card.author?.trim() || legacyAuthor?.[1] || '',
     tooltip: legacyAuthor ? '' : description,

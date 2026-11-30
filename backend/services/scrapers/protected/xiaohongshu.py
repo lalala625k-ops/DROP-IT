@@ -133,6 +133,8 @@ class XiaohongshuScraper(BaseScraper):
                         expected = resolved
                         image_referer = response.url
                         current = parse_note_page(response.text, expected)
+                        if current.get('author') and not result.get('author'):
+                            result['author'] = current['author']
                         for key in ('title', 'description'):
                             parsed[key] = parsed[key] or current[key]
                         parsed['images'] += [image for image in current['images'] if image not in parsed['images']]

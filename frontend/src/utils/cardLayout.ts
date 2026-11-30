@@ -4,13 +4,12 @@ import type { Card } from '../types';
 export const CARD_TEXT_INSET = 5;
 export const TEXT_CARD_MIN_HEIGHT = 21 + CARD_TEXT_INSET * 2;
 export const IMAGE_SOURCE_INSET = 1;
-export const IMAGE_SOURCE_HEIGHT = 18; // 16px title row + 1px below + separator.
-export function imageCardFooterHeight(card: Pick<Card, 'title' | 'url' | 'fileSource'>): number {
-  return card.title || card.url || card.fileSource ? IMAGE_SOURCE_HEIGHT : 0;
+export const IMAGE_SOURCE_HEIGHT = 32; // Compact title plus author/site source row.
+export function imageCardFooterHeight(_card: Pick<Card, 'title' | 'url' | 'fileSource'>): number {
+  return IMAGE_SOURCE_HEIGHT;
 }
-// A folded web card keeps one compact detail row above its compact title row.
-// This is deliberately separate from the one-line footer used by image cards.
-export const LINK_CARD_FOOTER_HEIGHT = 31;
+// Image and link cards share a compact title and author/site footer.
+export const LINK_CARD_FOOTER_HEIGHT = 32;
 export const LINK_CARD_DEFAULT_WIDTH = 280;
 export const IMAGE_FOOTER_BACKGROUND = '#1d1d1d';
 export const IMAGE_FOOTER_TEXT = '#d1d1d1';

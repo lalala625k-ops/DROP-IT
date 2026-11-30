@@ -1,7 +1,6 @@
 import React, { memo, useState, useRef, useEffect } from 'react';
 import { Card } from '../../types';
 import { isFeishuUrl } from '../../utils/feishu';
-import { linkCardDetail } from '../../utils/linkCardDetail';
 import { SiteLogo } from '../SiteLogo';
 import { SourceParsingIndicator } from './SourceParsingIndicator';
 import { textCardSize } from '../../utils/textCardSize';
@@ -15,7 +14,8 @@ import { isLocalImageUrl } from '../../utils/remoteImage';
 import { CARD_TEXT_INSET, TEXT_CARD_MIN_HEIGHT, CARD_SOURCE_HEIGHT, CARD_TAGS_HEIGHT, imageCardFooterHeight, LINK_CARD_FOOTER_HEIGHT } from '../../utils/cardLayout';
 import { useImageSourceMetadata } from '../../hooks/useImageSourceMetadata';
 import { useVideoCardDetails } from '../../hooks/useVideoCardDetails';
-import { FoldedLinkCard, LinkedImageCard } from './FoldedLinkCard';
+import { cardAttribution } from '../../utils/linkCardDetail';
+import { MediaCard } from './MediaCard';
 import { StableImage } from './StableImage';
 
 interface CardBodyContentProps {
@@ -29,11 +29,12 @@ interface CardBodyContentProps {
   onWebLinkClick: (e: React.MouseEvent) => void;
   onDescriptionHoverStart?: () => void;
   onDescriptionHoverEnd?: () => void;
-  canvasImage?: boolean;
   highQualityImage?: boolean;
   crispRender?: boolean;
   contentScale: number;
   handoffPending?: boolean;
+  imageItemNumber?: number;
+  imageItemCount?: number;
 }
 
 const CardBodyContentInner: React.FC<CardBodyContentProps> = ({
@@ -47,11 +48,11 @@ const CardBodyContentInner: React.FC<CardBodyContentProps> = ({
   onWebLinkClick,
   onDescriptionHoverStart,
   onDescriptionHoverEnd,
-  canvasImage = false,
   highQualityImage = false,
   crispRender = false,
   contentScale,
   handoffPending = false,
+  imageItemNumber, imageItemCount,
 }) => {
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [isEditingText, setIsEditingText] = useState(!card.content);
@@ -254,10 +255,8 @@ const CardBodyContentInner: React.FC<CardBodyContentProps> = ({
     const canFitLockedWebImage = card.sizeLocked && card.type === 'web' && !!card.image;
     if (card.sizeLocked && !canFitLockedWebImage) return;
     if (card.type === 'web' || card.type === 'file') {
-      const imgHeight = card.width / ratio;
-      // Folded web cards use the dedicated two-line information layer. The
-      // regular web footer has title, URL and tag rows, so it is a different
-      // height and must not be included in the folded card's image height.
+      const imgHeight = card.type === 'web' ? card.width / ratio : Math.max(0, card.width - 8) / ratio + 8;
+      // MediaCard has a fixed two-line footer. Other cards measure their own footer.
       const footerH = footerRef.current?.offsetHeight
         || (card.type === 'web' && card.image ? LINK_CARD_FOOTER_HEIGHT : CARD_SOURCE_HEIGHT);
       const targetHeight = Math.round(imgHeight + footerH * contentScale);
@@ -299,19 +298,17 @@ const CardBodyContentInner: React.FC<CardBodyContentProps> = ({
       ref={footerRef}
       data-web-footer
       data-card-detail-trigger onMouseEnter={onDescriptionHoverStart} onMouseLeave={onDescriptionHoverEnd}
-      className={`bg-paper flex flex-col justify-center ${
+      className={`bg-paper flex flex-col justify-center gap-[1px] ${card.type === 'web' ? 'rounded-b-[4px]' : 'rounded-b-lg'} ${
         isCompact ? 'w-full flex-1 relative overflow-hidden' : 'flex-shrink-0 border-t border-ink/20'
       }`}
       style={{
-        padding: CARD_TEXT_INSET,
+        padding: 5,
         color: card.textColor || undefined,
         borderTopColor: card.borderColor ? `${card.borderColor}33` : undefined,
       }}
     >
-      <div className="flex items-center gap-[5px] min-w-0">
-        {card.type === 'file' ? <LocalFileIcon path={card.fileSource?.path} /> : card.isParsing
-          ? <SourceParsingIndicator />
-          : <SiteLogo url={card.url} favicon={card.favicon} />}
+      <div className="flex h-[15px] items-center min-w-0">
+
         {isEditingTitle ? (
           <input
             ref={titleInputRef}
@@ -332,7 +329,7 @@ const CardBodyContentInner: React.FC<CardBodyContentProps> = ({
               if (isSelected) setIsEditingTitle(true);
             }}
             title={isSelected ? '双击可编辑标题' : undefined}
-            className={`min-w-0 text-[15px] leading-[1.40] font-medium text-ink text-left line-clamp-2 select-none ${
+            className={`min-w-0 text-[12.5px] leading-[14px] font-bold text-ink text-left line-clamp-1 select-none ${
               isSelected ? 'hover:underline cursor-text' : 'cursor-default'
             }`}
           >
@@ -341,30 +338,12 @@ const CardBodyContentInner: React.FC<CardBodyContentProps> = ({
         )}
       </div>
 
-      {card.type === 'web' && (card.author || card.description?.startsWith('UP主 / 频道:')) && <div
-        data-video-author
-        className="mt-[5px] truncate text-[11px] leading-[13px] text-ink/70">{linkCardDetail(card).text}</div>}
-
-      {card.fileSource && (
-        <div className="mt-[5px] flex items-center min-w-0">
-          <button
-            type="button"
-            onClick={onWebLinkClick}
-            data-source-open={card.fileSource ? true : undefined}
-            title={isSelected ? (card.fileSource ? `在文件夹中显示: ${card.fileSource.path}` : `打开: ${card.url}`) : '请先单击高亮卡片'}
-            className={`min-w-0 max-w-full text-[11px] leading-[14px] font-mono flex items-center gap-[5px] transition-colors truncate select-none text-left ${
-              isSelected
-                ? 'text-ink/80 hover:text-ink hover:underline cursor-pointer'
-                : 'text-ink/40 cursor-default'
-            }`}
-          >
-            <svg className="w-3 h-3 flex-shrink-0 text-ink/70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-            </svg>
-            <span className="truncate">{card.fileSource.path}</span>
-          </button>
-        </div>
-      )}
+      {(card.type === 'web' || card.type === 'file') && <button type="button" onClick={onWebLinkClick}
+        className="flex h-[13px] min-w-0 items-center gap-[4px] text-left text-[9px] leading-[11px] text-ink/65 hover:underline">
+        {card.fileSource ? <LocalFileIcon path={card.fileSource.path} className="h-[11px] w-[11px] shrink-0" />
+          : card.isParsing ? <SourceParsingIndicator /> : <SiteLogo url={card.url} favicon={card.favicon} className="h-[11px] w-[11px] shrink-0" />}
+        <span className="min-w-0 flex-1 truncate">{card.fileSource?.path || cardAttribution(card)}</span>
+      </button>}
 
       {card.tags && card.tags.length > 0 && (
         <div className="mt-[5px] flex flex-wrap gap-[5px]">
@@ -384,13 +363,13 @@ const CardBodyContentInner: React.FC<CardBodyContentProps> = ({
   switch (card.type) {
     case 'image':
       return (
-        <LinkedImageCard card={card} imageSrc={imageUnavailable ? '' : effectiveImageSrc || card.image || ''}
+        <MediaCard card={card} imageSrc={imageUnavailable ? '' : effectiveImageSrc || card.image || ''}
           fallbackImageSrc={!imageUnavailable && useOriginalImage && thumbSrc !== card.image ? thumbSrc : undefined}
           placeholder={imageUnavailable && !card.isParsing ? missingPlaceholder : undefined}
-          isSelected={isSelected} canvasImage={canvasImage} crispRender={crispRender} sourceTitlePending={sourceTitlePending || !!card.isParsing}
+          isSelected={isSelected} crispRender={crispRender} sourceTitlePending={sourceTitlePending || !!card.isParsing}
           onImageLoad={handleImageLoad} onImageError={handleImageError} onWebLinkClick={onWebLinkClick}
           onDescriptionHoverStart={onDescriptionHoverStart} onDescriptionHoverEnd={onDescriptionHoverEnd}
-          handoffPending={handoffPending} />
+          handoffPending={handoffPending} imageItemNumber={imageItemNumber} imageItemCount={imageItemCount} />
       );
 
     case 'file':
@@ -398,16 +377,16 @@ const CardBodyContentInner: React.FC<CardBodyContentProps> = ({
       const showHeaderArea = card.type === 'file' || (!isFeishu && ((card.image && !imgLoadError) || missingImage));
       if (card.type === 'web' && card.image && !imgLoadError && !missingImage && !card.isParsing) {
         return (
-          <FoldedLinkCard card={card} imageSrc={effectiveImageSrc || card.image}
+          <MediaCard card={card} imageSrc={effectiveImageSrc || card.image}
             fallbackImageSrc={useOriginalImage && thumbSrc !== card.image ? thumbSrc : undefined}
-            isSelected={isSelected} canvasImage={canvasImage} crispRender={crispRender}
+            isSelected={isSelected} crispRender={crispRender}
             onImageLoad={handleImageLoad} onImageError={handleImageError} onWebLinkClick={onWebLinkClick}
             onDescriptionHoverStart={onDescriptionHoverStart} onDescriptionHoverEnd={onDescriptionHoverEnd}
-            handoffPending={handoffPending} />
+            handoffPending={handoffPending} imageItemNumber={imageItemNumber} imageItemCount={imageItemCount} />
         );
       }
       return (
-        <div className={`w-full h-full flex flex-col overflow-hidden rounded-none text-ink select-none ${handoffPending && card.image ? 'bg-transparent' : 'bg-paper'}`}>
+        <div className={`w-full h-full flex flex-col overflow-hidden ${card.type === 'web' ? 'rounded-[4px]' : 'rounded-lg'} text-ink select-none ${handoffPending && card.image ? 'bg-transparent' : 'bg-paper'}`}>
           {showHeaderArea ? (
             <>
               <div className={`w-full flex-1 overflow-hidden relative flex items-center justify-center pointer-events-none min-h-0 ${handoffPending && card.image ? 'bg-transparent' : 'bg-paper'}`}>
@@ -565,7 +544,7 @@ function sameBodyCard(previous: Card, next: Card) {
 // existing image/body DOM instead of reconciling its contents every frame.
 export const CardBodyContent = memo(CardBodyContentInner, (previous, next) =>
   sameBodyCard(previous.card, next.card) &&
-  previous.isSelected === next.isSelected && previous.canvasImage === next.canvasImage &&
+  previous.isSelected === next.isSelected &&
   previous.highQualityImage === next.highQualityImage && previous.crispRender === next.crispRender &&
   previous.contentScale === next.contentScale && previous.onUpdate === next.onUpdate && previous.onAutoSize === next.onAutoSize &&
   previous.handoffPending === next.handoffPending &&

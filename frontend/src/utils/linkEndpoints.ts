@@ -4,6 +4,20 @@ import { buildOriginGeometries, OriginGeometries } from './originGeometry';
 import { groupNodeCenter, treeNodeCenter } from './treeNodeGeometry';
 
 export type LinkPoint = { x: number; y: number };
+
+export const LINK_EDGE_GAP = 12;
+
+// Keep the line on the same axis while leaving space at each attached end.
+export function trimLinkEndpoints(start: LinkPoint, end: LinkPoint, freeEnd = false) {
+  const dx = end.x - start.x, dy = end.y - start.y;
+  const length = Math.hypot(dx, dy);
+  if (length <= LINK_EDGE_GAP * (freeEnd ? 1 : 2)) return null;
+  const x = dx * LINK_EDGE_GAP / length, y = dy * LINK_EDGE_GAP / length;
+  return {
+    start: { x: start.x + x, y: start.y + y },
+    end: freeEnd ? end : { x: end.x - x, y: end.y - y },
+  };
+}
 type Shape = { kind: 'polygon'; points: LinkPoint[] } | { kind: 'circle'; center: LinkPoint; radius: number };
 
 export interface LinkLookup {

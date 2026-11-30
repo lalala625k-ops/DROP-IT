@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Card } from '../types';
 import { getWorkspaceId, workspaceUrl } from '../utils/workspaceApi';
+import { videoCardPlatform } from '../utils/linkCardDetail';
 import { parseTimer } from '../utils/parseTiming';
 
-interface SourceMetadata { title?: string; favicon?: string }
+interface SourceMetadata { title?: string; favicon?: string; author?: string }
 const requests = new Map<string, Promise<SourceMetadata>>();
 let activeRequests = 0;
 const waiting: (() => void)[] = [];
@@ -33,13 +34,28 @@ export function needsImageSourceMetadata(card: Card): boolean {
   return card.sourceTitleUrl !== card.url || imageSourceLabel(card.title, card.url) === card.url;
 }
 
-function sourceMetadata(url: string): Promise<SourceMetadata> {
-  const existing = requests.get(url);
+// Existing video web cards already load their author and synopsis together.
+function needsSourceAuthor(card: Card): boolean {
+  if (!card.url || card.fileSource || card.isParsing || card.author?.trim()
+    || (card.type !== 'image' && card.type !== 'web')) return false;
+  try {
+    const { protocol, hostname, pathname } = new URL(card.url);
+    if (!/^https?:$/.test(protocol) || /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(pathname)) return false;
+    const host = hostname.replace(/^www\./, '');
+    if (host === 'xhslink.com') return pathname !== '/';
+    if (host === 'xiaohongshu.com') return /^\/(explore|discovery\/item|search_result)\/[0-9a-f]{24}\/?$/i.test(pathname);
+    return card.type === 'image' && !!videoCardPlatform(card.url);
+  } catch { return false; }
+}
+
+function sourceMetadata(url: string, workspace: string): Promise<SourceMetadata> {
+  const key = JSON.stringify([workspace, url]);
+  const existing = requests.get(key);
   if (existing) return existing;
   const pending = requestSourceMetadata(url);
   if (requests.size >= 200) requests.delete(requests.keys().next().value!);
-  requests.set(url, pending);
-  void pending.then(metadata => { if (!metadata.title && requests.get(url) === pending) requests.delete(url); });
+  requests.set(key, pending);
+  void pending.then(metadata => { if (!metadata.title && requests.get(key) === pending) requests.delete(key); });
   return pending;
 }
 
@@ -58,6 +74,7 @@ async function requestSourceMetadata(url: string): Promise<SourceMetadata> {
       const title = typeof result.title === 'string' ? result.title.trim() : '';
       return {
         ...(title && imageSourceLabel(title, url) !== url ? { title } : {}),
+        ...(typeof result.author === 'string' && result.author.trim() ? { author: result.author.trim() } : {}),
         ...(typeof result.favicon === 'string' && result.favicon.trim() ? { favicon: result.favicon.trim() } : {}),
       };
     }).catch(() => ({})).finally(() => {
@@ -76,23 +93,25 @@ export function useImageSourceMetadata(card: Card, onUpdate: (id: string, update
   const [completed, setCompleted] = useState('');
   const key = JSON.stringify([card.id, card.url, card.title]);
   const needed = needsImageSourceMetadata(card);
+  const needAuthor = needsSourceAuthor(card);
   useEffect(() => {
-    if (!needed) return;
+    if (!needed && !needAuthor) return;
     let active = true;
     const workspace = getWorkspaceId();
-    const { id, url, title } = card;
-    void sourceMetadata(url!).then(metadata => {
+    const { id, url, title, type } = card;
+    void sourceMetadata(url!, workspace).then(metadata => {
       const current = latest.current.card;
       if (!active) return;
-      setCompleted(key);
-      if (getWorkspaceId() !== workspace || current.id !== id || current.url !== url || current.type !== 'image'
+      if (needed) setCompleted(key);
+      if (getWorkspaceId() !== workspace || current.id !== id || current.url !== url || current.type !== type
         || current.title !== title || current.fileSource || current.isParsing) return;
       const update: Partial<Card> = {};
-      if (metadata.title) { update.title = metadata.title; update.sourceTitleUrl = url; }
-      if (metadata.favicon) update.favicon = metadata.favicon;
+      if (needAuthor && !current.author?.trim() && metadata.author) update.author = metadata.author;
+      if (needed && metadata.title) { update.title = metadata.title; update.sourceTitleUrl = url; }
+      if (needed && metadata.favicon) update.favicon = metadata.favicon;
       if (Object.keys(update).length) latest.current.onUpdate(id, update);
     });
     return () => { active = false; };
-  }, [card.id, card.type, card.url, card.title, card.sourceTitleUrl, card.fileSource, card.isParsing]);
+  }, [card.id, card.type, card.url, card.title, card.sourceTitleUrl, card.fileSource, card.isParsing, needed, needAuthor]);
   return needed && completed !== key;
 }

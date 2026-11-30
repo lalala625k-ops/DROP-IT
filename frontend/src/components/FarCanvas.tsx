@@ -1,4 +1,4 @@
-import { branchStroke } from '../utils/branchColors';
+import { BRANCH_SHADOW_OFFSET, branchStroke, INK } from '../utils/branchColors';
 import { useLayoutEffect, useRef } from 'react';
 import { Card, Group, Viewport } from '../types';
 import type { OriginGeometries } from '../utils/originGeometry';
@@ -24,12 +24,13 @@ interface Props {
   active?: boolean;
   handoffActive?: boolean;
   domCardIds: ReadonlySet<string>;
+  highlightedCardIds: ReadonlySet<string>;
   movingCardIds: ReadonlySet<string>;
   domGroupIds: ReadonlySet<string>;
   subscribeViewportPreview: SubscribeViewportPreview;
 }
 
-export function FarCanvas({ cards, groups, branchColors, membersByBundle, viewport, origins, interacting = false, active = true, handoffActive = false, domCardIds, movingCardIds, domGroupIds, subscribeViewportPreview }: Props) {
+export function FarCanvas({ cards, groups, branchColors, membersByBundle, viewport, origins, interacting = false, active = true, handoffActive = false, domCardIds, highlightedCardIds, movingCardIds, domGroupIds, subscribeViewportPreview }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawnViewportRef = useRef<Viewport | null>(null);
   const cacheRef = useRef<FarImageCache | null>(null);
@@ -143,6 +144,11 @@ export function FarCanvas({ cards, groups, branchColors, membersByBundle, viewpo
         const py = viewport.y + y * viewport.zoom;
         return { px, py, width: width * viewport.zoom, height: height * viewport.zoom };
       };
+      const drawShadow = (id: string, box: ReturnType<typeof rect>) => {
+        const offset = BRANCH_SHADOW_OFFSET * viewport.zoom;
+        context.fillStyle = branchColors.get(id) || INK;
+        context.fillRect(box.px + offset, box.py + offset, box.width, box.height);
+      };
       for (const group of groups) {
         if (domGroupIds.has(group.id)) continue;
         if (group.kind !== 'bundle') {
@@ -184,6 +190,7 @@ export function FarCanvas({ cards, groups, branchColors, membersByBundle, viewpo
           const layout = bundleTitleLayout(members, group);
           for (const page of layout.pages.slice().reverse()) {
             const box = rect(page.x, page.y, page.width, page.height);
+            if (highlightedCardIds.has(page.card.id)) drawShadow(page.card.id, box);
             context.fillStyle = page.card.type === 'image' ? IMAGE_FOOTER_BACKGROUND : '#fffefa';
             context.fillRect(box.px, box.py, box.width, box.height);
             context.strokeStyle = branchColors.get(page.card.id) || '#373633';
@@ -195,11 +202,14 @@ export function FarCanvas({ cards, groups, branchColors, membersByBundle, viewpo
           }
         }
       }
-      for (const card of paintCards) drawFarCard(context, card, viewport, cache, ratio, branchColors.get(card.id));
+      for (const card of paintCards) {
+        if (highlightedCardIds.has(card.id)) drawShadow(card.id, rect(card.x, card.y, card.width, card.height));
+        drawFarCard(context, card, viewport, cache, ratio, branchColors.get(card.id));
+      }
     };
     redrawRef.current = draw;
     draw(domChanged);
-  }, [cards, groups, branchColors, membersByBundle, viewport, origins, interacting, active, handoffActive, domCardIds, movingCardIds, domGroupIds]);
+  }, [cards, groups, branchColors, membersByBundle, viewport, origins, interacting, active, handoffActive, domCardIds, highlightedCardIds, movingCardIds, domGroupIds]);
   return <canvas ref={canvasRef} hidden={!active} aria-hidden="true"
     className={`${active ? 'far-canvas ' : ''}absolute inset-0 pointer-events-none`} />;
 }

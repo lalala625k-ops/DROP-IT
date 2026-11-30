@@ -27,7 +27,7 @@ export interface Card {
   image?: string;           // 网页缩略图 / 图片卡片Base64或路径
   thumbnail?: string;       // 800px WebP 低阶预览图路径（用于流畅缩放）
   description?: string;     // 网页完整描述 (悬停展示)
-  author?: string;          // 视频作者，与简介分别保存
+  author?: string;          // 来源作者或频道，与简介分别保存
   favicon?: string;         // 网站图标
   reminder?: string | null; // 标记日期与提醒时间 (如 "2026-06-26")
   tags?: string[];          // 卡片标签集合 (如 ["灵感", "待办"])
@@ -36,7 +36,7 @@ export interface Card {
   defaultWidth?: number;    // 手动缩放前的卡片宽度，供恢复默认大小
   defaultHeight?: number;   // 手动缩放前的卡片高度
   contentScale?: number;    // 整组缩放后的卡片内部内容比例
-  color?: string;           // 自定义分支强调色；只改变框线和折角，未设置时继承上级
+  color?: string;           // 自定义分支强调色；只改变框线，未设置时继承上级
   textColor?: string;       // 卡片文字与油墨色 (如 "#1d1d1d")
   borderColor?: string;     // 卡片边框颜色 (如 "#1d1d1d")
 }

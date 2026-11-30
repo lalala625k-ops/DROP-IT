@@ -11,12 +11,12 @@ import { linkEndpoints } from '../utils/linkEndpoints';
 import { buildOriginGeometries } from '../utils/originGeometry';
 import { originFrame, ORIGIN_TITLE_GAP, ORIGIN_TITLE_HEIGHT, ORIGIN_TITLE_WIDTH } from '../utils/originFrame';
 import { ORIGIN_STROKE_WIDTH } from '../utils/originStroke';
-import { DirectionalLink } from './DirectionalLink';
+import { ConnectionLine } from './ConnectionLine';
 import { parseMarkdownHeading } from '../utils/headingUtils';
 import { PIN_PATH, PIN_SIZE } from '../utils/canvasPinGeometry';
 import { SiteLogo } from './SiteLogo';
 import { LocalFileIcon } from './LocalFileIcon';
-import { LinkedImageCard } from './card/FoldedLinkCard';
+import { MediaCard } from './card/MediaCard';
 
 interface Props {
   snapshot: CanvasClipboardSnapshot;
@@ -27,12 +27,11 @@ interface Props {
 export const ClipboardPastePreview: React.FC<Props> = ({ snapshot, screen, zoom }) => {
   const bounds = useMemo(() => clipboardBounds(snapshot), [snapshot]);
   const origins = useMemo(() => buildOriginGeometries(snapshot.cards, snapshot.groups), [snapshot]);
-  const cardById = useMemo(() => new Map(snapshot.cards.map((card) => [card.id, card])), [snapshot]);
   const colors = useMemo(() => resolveBranchColors(snapshot.cards, snapshot.groups), [snapshot]);
   if (!bounds) return null;
   const groups = new Map(snapshot.groups.map((group) => [group.id, group]));
   const links: { child: { x: number; y: number }; parent: { x: number; y: number };
-    parentId: string; childId: string; origin: boolean }[] = [];
+    parentId: string; childId: string }[] = [];
   const visibleNodes = [
     ...snapshot.cards.filter((card) => !card.bundleId || !groups.has(card.bundleId)),
     ...snapshot.groups.filter((group) => group.kind === 'bundle'),
@@ -44,7 +43,7 @@ export const ClipboardPastePreview: React.FC<Props> = ({ snapshot, screen, zoom 
     const endpoints = linkEndpoints(parentId, node.id, snapshot.cards, snapshot.groups, origins);
     if (endpoints) {
       links.push({ child: endpoints.end, parent: endpoints.start, parentId,
-        childId: node.id, origin: origins.has(parentId) });
+        childId: node.id });
     }
   });
 
@@ -53,10 +52,9 @@ export const ClipboardPastePreview: React.FC<Props> = ({ snapshot, screen, zoom 
       top: screen.y - bounds.height * zoom / 2, width: bounds.width * zoom,
       height: bounds.height * zoom, opacity: 0.78 }}
     viewBox={`${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`}>
-    {links.map((link) => <DirectionalLink key={`${link.parentId}:${link.childId}`}
-      child={link.child} parent={link.parent} childBounds={cardById.get(link.childId)}
-      parentId={link.parentId} childId={link.childId} color={branchStroke(colors.get(link.parentId), true)}
-      strokeWidth={link.origin ? ORIGIN_STROKE_WIDTH : 3} squareSize={7} />)}
+    {links.map((link) => <ConnectionLine key={`${link.parentId}:${link.childId}`}
+      child={link.child} parent={link.parent}
+      parentId={link.parentId} childId={link.childId} color={colors.get(link.parentId) || '#1d1d1d'} strokeWidth={2} />)}
     {snapshot.groups.filter((group) => group.kind === 'bundle').map((group) => {
       const members = snapshot.cards.filter((card) => card.bundleId === group.id);
       if (!group.collapsed) {
@@ -96,19 +94,18 @@ export const ClipboardPastePreview: React.FC<Props> = ({ snapshot, screen, zoom 
     {snapshot.cards.filter((card) => !card.bundleId || !groups.get(card.bundleId)?.collapsed)
       .map((card) => {
         const contentScale = card.contentScale ?? 1;
-        if (card.type === 'image') return <foreignObject key={card.id} x={card.x} y={card.y}
+        if (card.type === 'image' || (card.type === 'web' && card.image)) return <foreignObject key={card.id} x={card.x} y={card.y}
           width={card.width} height={card.height}>
           <div style={{ width: card.width / contentScale, height: card.height / contentScale,
-            transform: `scale(${contentScale})`, transformOrigin: 'top left',
-            '--branch-color': colors.get(card.id) } as React.CSSProperties}>
-            <LinkedImageCard card={card} imageSrc={card.image || ''} isSelected={false}
-              canvasImage={false} crispRender={false} onImageLoad={() => {}} onImageError={() => {}}
+            transform: `scale(${contentScale})`, transformOrigin: 'top left' }}>
+            <MediaCard card={card} imageSrc={card.image || ''} isSelected={false}
+              crispRender={false} onImageLoad={() => {}} onImageError={() => {}}
               onWebLinkClick={() => {}} />
           </div>
         </foreignObject>;
         return <g key={card.id}>
           <rect x={card.x} y={card.y} width={card.width} height={card.height}
-            fill="#ffffff" stroke={colors.get(card.id) || '#1d1d1d'} strokeWidth="2" />
+            fill="#ffffff" stroke={card.type === 'web' ? 'none' : colors.get(card.id) || '#1d1d1d'} strokeWidth="2" />
           {card.image && card.type !== 'text'
             ? <image href={card.image} x={card.x + 3} y={card.y + 3}
               width={card.width - 6} height={Math.max(1, card.height - 6)} preserveAspectRatio="xMidYMid meet" />

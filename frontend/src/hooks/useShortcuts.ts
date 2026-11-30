@@ -4,6 +4,7 @@ import { ShortcutSettings, matchShortcut } from './useSettings';
 interface UseShortcutsProps {
   onNewCard: () => void;
   onDelete: () => void;
+  onClearSelection?: () => void;
   onUndo: () => void;
   onGroup: () => void;
   onBundle: () => void;
@@ -39,6 +40,7 @@ interface UseShortcutsProps {
 export function useShortcuts({
   onNewCard,
   onDelete,
+  onClearSelection,
   onUndo,
   onGroup,
   onBundle,
@@ -117,6 +119,10 @@ export function useShortcuts({
       const clipboardSelectedObjects = hasCanvasMultiSelection && canvasEditorFocused && isCtrlOrMeta &&
         !e.shiftKey && !e.altKey && ['c', 'x'].includes(e.key.toLowerCase());
       if (isInputFocused && !clipboardSelectedObjects) return;
+      if (e.key === 'Escape' && !e.defaultPrevented && onClearSelection) {
+        onClearSelection();
+        return;
+      }
 
       // F5: Hot reload current window. Ctrl+R is reserved for restoring the
       // selected card or Group to its default size.
@@ -309,7 +315,7 @@ export function useShortcuts({
       window.removeEventListener('paste', onPaste);
     };
   }, [
-    onNewCard, onDelete, onUndo, onGroup, onBundle, onUngroup, onResetSize,
+    onNewCard, onDelete, onClearSelection, onUndo, onGroup, onBundle, onUngroup, onResetSize,
     onAlign, onSaveDrop, onPaste, onCopy, onCut, hasCanvasMultiSelection, onDuplicate, onSearch,
     onMinimapOpen, onMinimapClose, onEditTitle, onClearTitle, onSetTime, onSetNow,
     onManageTags, onDisconnectParent, onDetachFromBundle, onUniformWidth,

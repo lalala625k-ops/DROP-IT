@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import type { Card, Group } from '../types';
+import { branchShadow } from '../utils/branchColors';
 import { bundleTitleLayout } from '../utils/bundleStack';
 import { imageSourceTitle } from '../hooks/useImageSourceMetadata';
 import { SiteLogo } from './SiteLogo';
@@ -10,6 +11,7 @@ interface Props {
   group: Group;
   members: Card[];
   branchColors?: ReadonlyMap<string, string>;
+  highlighted?: boolean;
   onDrag?: (event: React.MouseEvent) => void;
   onFront?: (cardId: string) => void;
   onHoverCard?: (cardId: string | null) => void;
@@ -78,6 +80,7 @@ export const BundleCardStack: React.FC<Props & { offsetX?: number; offsetY?: num
   return <>{pages.map((page, index) => <div key={page.card.id} className="absolute"
     style={{ left: page.x - offsetX, top: page.y - offsetY,
       width: page.width, height: page.height, zIndex: layout.pages.length - index,
+      boxShadow: props.highlighted ? branchShadow(props.branchColors?.get(page.card.id)) : undefined,
       '--branch-color': props.branchColors?.get(page.card.id) } as React.CSSProperties}>
     <StackPage card={page.card} front={index === 0} titleHeight={layout.titleHeight} scale={layout.scale}
       onDrag={onDrag} onFront={() => onFront?.(page.card.id)} onHoverCard={onHoverCard} />

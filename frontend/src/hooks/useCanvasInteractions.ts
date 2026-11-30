@@ -39,6 +39,7 @@ interface UseCanvasInteractionsProps {
   clearSelection: () => void;
   beginMarqueeSelection: (isShift: boolean) => void;
   selectCard: (id: string, isShift: boolean) => void;
+  onCardClick: (id: string) => void;
   selectGroup: (id: string, isShift: boolean) => void;
   updateMarqueeSelection: (rect: { x: number; y: number; width: number; height: number }, cards: Card[], groups: Group[], isCtrl?: boolean) => void;
   isSpacePressedRef: MutableRefObject<boolean>;
@@ -84,6 +85,7 @@ export function useCanvasInteractions({
   clearSelection,
   beginMarqueeSelection,
   selectCard,
+  onCardClick,
   selectGroup,
   updateMarqueeSelection,
   isSpacePressedRef,
@@ -154,6 +156,7 @@ export function useCanvasInteractions({
   const bundlePreviewSourcesRef = useRef<{ cards: Card[]; groups: Group[] } | null>(null);
   const lastDragPointerRef = useRef<{ clientX: number; clientY: number } | null>(null);
 
+  const marqueeStartedRef = useRef(false);
   const dragStartRef = useRef<{
     screenX: number;
     screenY: number;
@@ -340,6 +343,7 @@ export function useCanvasInteractions({
     if (isLeft) {
       if (cardEl || groupEl) return;
       dragModeRef.current = 'select';
+      marqueeStartedRef.current = false;
       beginMarqueeSelection(e.shiftKey);
       if (!e.shiftKey) clearSelection();
       setSelectionRect({ x: world.x, y: world.y, width: 0, height: 0 });
@@ -389,6 +393,10 @@ export function useCanvasInteractions({
       }
 
       if (mode === 'select') {
+        if (!marqueeStartedRef.current) {
+          if (Math.hypot(e.clientX - dragStartRef.current.screenX, e.clientY - dragStartRef.current.screenY) <= 3) return;
+          marqueeStartedRef.current = true;
+        }
         const currentWorld = screenToWorld(e.clientX, e.clientY, vp);
         const rect = {
           x: Math.min(dragStartRef.current.worldX, currentWorld.x),
@@ -620,6 +628,12 @@ export function useCanvasInteractions({
         dragStartGroupByIdRef.current.clear();
         clearDragPreview();
         commitState(nextCards, nextGroups);
+        const target = e.target instanceof Element ? e.target : null;
+        if (!didDrag && !isolated && info && !info.shiftKey && e.button === 0 &&
+          target?.closest('[data-card-id]')?.getAttribute('data-card-id') === info.id &&
+          !target.closest('textarea, input, [contenteditable="true"], [data-resize-handle]')) {
+          onCardClick(info.id);
+        }
       } else if (mode === 'drag-group') {
         isolatedDragRef.current = false;
         const gId = draggingGroupIdRef.current;
@@ -713,6 +727,7 @@ export function useCanvasInteractions({
     groupsRef,
     isShiftPressedRef,
     isSpacePressedRef,
+    onCardClick,
     onReleasePieMenuMouseDown,
     onUpdatePieMenuPointer,
     pushHistory,

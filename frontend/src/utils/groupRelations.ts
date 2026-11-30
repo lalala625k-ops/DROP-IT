@@ -43,29 +43,33 @@ export function getParentLinkage(cards: Card[], parentId: string, groups: Group[
     cardsByParent.set(card.groupId, children);
   }
   const queue = [parentId];
-  const visited = new Set<string>(queue);
-  while (queue.length) {
-    const id = queue.shift()!;
+  const depthById = new Map([[parentId, 0]]);
+  for (let index = 0; index < queue.length; index++) {
+    const id = queue[index];
+    const childDepth = depthById.get(id)! + 1;
     for (const bundle of bundlesByParent.get(id) || []) {
-      if (visited.has(bundle.id)) continue;
-      visited.add(bundle.id);
+      if (depthById.has(bundle.id)) continue;
+      depthById.set(bundle.id, childDepth);
       bundleIds.add(bundle.id);
       queue.push(bundle.id);
     }
     for (const card of cardsByParent.get(id) || []) {
-      if (visited.has(card.id)) continue;
-      visited.add(card.id);
+      if (depthById.has(card.id)) continue;
+      depthById.set(card.id, childDepth);
       cardIds.add(card.id);
       queue.push(card.id);
     }
     if (knownBundleIds.has(id)) {
       for (const member of membersByBundle.get(id) || []) {
         cardIds.add(member.id);
-        if (!visited.has(member.id)) { visited.add(member.id); queue.push(member.id); }
+        if (!depthById.has(member.id)) {
+          depthById.set(member.id, childDepth);
+          queue.push(member.id);
+        }
       }
     }
   }
-  return { cardIds, bundleIds };
+  return { cardIds, bundleIds, depthById };
 }
 
 export function treeParentId(id: string, cards: Card[], groups: Group[]): string | null {

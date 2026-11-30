@@ -1,6 +1,11 @@
 import type { Card, Group } from '../types';
 export const INK = '#1d1d1d';
 export const ASH = '#a8a7a2';
+export const BRANCH_SHADOW_OFFSET = 8;
+
+export function branchShadow(color = INK) {
+  return `${BRANCH_SHADOW_OFFSET}px ${BRANCH_SHADOW_OFFSET}px 0 ${color}`;
+}
 
 export function normalizeBranchColor(color?: string | null): string | undefined {
   if (!color) return;

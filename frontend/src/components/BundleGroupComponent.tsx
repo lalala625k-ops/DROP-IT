@@ -60,7 +60,7 @@ const BundleGroupComponentInner: React.FC<Props> = ({ group, members, selected, 
         onMouseDown={handleOutlineMouseDown} onContextMenu={openMenu} />
       <path d={outline} fill="none" data-bundle-outline stroke={branchStroke(accentColor, selected || parentHighlighted)} strokeOpacity={selected || parentHighlighted ? 1 : 0.8} strokeWidth={parentHighlighted ? 4 : 2} strokeDasharray="7 5" pointerEvents="none" />
     </svg>
-    {collapsed && <BundleCardStack branchColors={branchColors} group={group} members={members} offsetX={bounds.x} offsetY={bounds.y}
+    {collapsed && <BundleCardStack highlighted={selected || parentHighlighted} branchColors={branchColors} group={group} members={members} offsetX={bounds.x} offsetY={bounds.y}
       onDrag={handleOutlineMouseDown} onFront={onMemberToFront} onHoverCard={onHoverCard} />}
     {!collapsed && selected && bundleResizeHandles(members, group).map(({ corner, point }) => (
       <button key={corner} type="button" data-resize-handle={corner} title={`拖动缩放 Group（${corner.toUpperCase()}）`}

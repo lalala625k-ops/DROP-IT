@@ -11,6 +11,6 @@ def read_source_metadata(url: str) -> dict:
         result = scrape_url_metadata(url, source_only=True)
     # Source mode skips cover-only network work inside the existing parsers.
     # Never send their cover, canonical URL or card-type output to image cards.
-    return {key: value.strip() for key in ('title', 'favicon')
+    return {key: value.strip() for key in ('title', 'favicon', 'author')
             if isinstance(value := result.get(key), str) and value.strip()
             and (key != 'title' or value.strip() != url)}

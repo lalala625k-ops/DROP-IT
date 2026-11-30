@@ -95,6 +95,14 @@ def parse_note_page(html: str, expected: str) -> dict:
         for note in _notes(state, expected):
             result['title'] = str(note.get('title') or result['title']).strip()
             result['description'] = str(note.get('desc') or result['description']).strip()
+            # Only the matched note's user is its author, never a suggested post.
+            user = note.get('user')
+            if isinstance(user, dict) and not result.get('author'):
+                for field in ('nickname', 'nickName'):
+                    name = user.get(field)
+                    if isinstance(name, str) and name.strip():
+                        result['author'] = name.strip()
+                        break
             images = note.get('imageList') or []
             video = note.get('video') or {}
             covers = ([images[0]] if isinstance(images, list) and images else []) + [note.get('cover')]

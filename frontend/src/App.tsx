@@ -33,6 +33,7 @@ import { getNowFormatted } from './utils/dateParser';
 import { acceptLoadedWorkspace, getLocalData, getRemoteRevision, currentServerRevision, openDropFile, selectDropFile, saveStateDebounced, hydrateProgressiveOpen } from './utils/storage';
 import { getParentLinkage } from './utils/groupRelations';
 import { resolveBranchColors } from './utils/branchColors';
+import { useBranchWave } from './hooks/useBranchWave';
 
 import { useViewport } from './hooks/useViewport';
 import { useSelection } from './hooks/useSelection';
@@ -190,6 +191,21 @@ export default function App() {
       result.set(card.bundleId, members);
     }
     return result;
+  }, [cards]);
+  const imageCollectionMeta = useMemo(() => {
+    const positions = new Map<string, { item: number; count: number }>();
+    const collections = new Map<string, Card[]>();
+    for (const card of cards) if (card.type === 'image') {
+      const key = card.bundleId ? `bundle:${card.bundleId}` : 'standalone';
+      const members = collections.get(key) || [];
+      members.push(card);
+      collections.set(key, members);
+    }
+    for (const members of collections.values()) {
+      members.sort((a, b) => b.zIndex - a.zIndex);
+      members.forEach((card, index) => positions.set(card.id, { item: index + 1, count: members.length }));
+    }
+    return positions;
   }, [cards]);
   const displayGroups = useMemo(() => groups.map((group) =>
     group.kind === 'bundle'
@@ -567,6 +583,8 @@ export default function App() {
   const { isShiftPressedRef, isSpacePressedRef, isAltPressedRef } = useShortcuts({
     onNewCard: actions.handleNewCard,
     onDelete: actions.handleDeleteSelected,
+    onClearSelection: clipboard.hasPendingPaste || isSearchOpen || pieMenu.activePieMenu || canvasMenuPosition || minimap.isMinimapExpanded
+      ? undefined : clearSelection,
     onUndo: actions.handleUndo,
     onGroup: actions.handleGroup,
     onBundle: bundles.createBundle,
@@ -629,6 +647,7 @@ export default function App() {
     };
   }, [clipboard.hasPendingPaste, clipboard.setPasteScreenPosition, clipboard.cancelPendingPaste]);
 
+  const { playBranchWave, stopBranchWave, waveNodes } = useBranchWave(surfaceRef, cardsRef, groupsRef, selectedCardIds);
   const canvasInteractions = useCanvasInteractions({
     viewportRef,
     setViewport,
@@ -644,6 +663,7 @@ export default function App() {
     setSelectionRect,
     clearSelection,
     selectCard,
+    onCardClick: playBranchWave,
     selectGroup,
     beginMarqueeSelection,
     updateMarqueeSelection,
@@ -991,6 +1011,7 @@ export default function App() {
           }
           return;
         }
+        if (e.button === 0) stopBranchWave();
         if (!object) return;
         if (e.button === 1 || (e.button === 0 && (isSpacePressedRef.current || (e.altKey && !e.ctrlKey)))) {
           e.stopPropagation();
@@ -1044,6 +1065,7 @@ export default function App() {
         onClose={() => setDropRecovery(null)} onOriginal={handleLoadDrop} onOffer={setDropRecovery} />}
       {farCanvasMounted.current && <FarCanvas active={farMode || handoffActive} cards={renderCards} groups={visibleGroups} membersByBundle={membersByBundle} branchColors={branchColors}
         viewport={viewport} origins={originGeometries} interacting={canvasInteracting} domCardIds={domCardIds}
+        highlightedCardIds={parentHighlights.cardIds}
         handoffActive={handoffActive} movingCardIds={canvasInteractions.movingCardIds}
         domGroupIds={rasterGroupIds} subscribeViewportPreview={subscribeViewportPreview} />}
       <div
@@ -1073,6 +1095,7 @@ export default function App() {
           selectedCardIds={selectedCardIds}
           dragOverGroupId={dragOverGroupId}
           interactiveWire={canvasInteractions.interactiveWire}
+          waveNodes={waveNodes}
           visibleCardIdSet={visibleCardIdSet}
           dragPreviewRef={canvasInteractions.dragPreviewRef}
           dragPreviewActive={canvasInteractions.isDragging}
@@ -1115,12 +1138,14 @@ export default function App() {
             <CardComponent
               key={card.id}
               card={card}
+              imageItemNumber={imageCollectionMeta.get(card.id)?.item}
+              imageItemCount={imageCollectionMeta.get(card.id)?.count}
               contentScale={card.bundleId ? bundleContentScales.get(card.bundleId) ?? 1 : 1}
               accentColor={branchColors.get(card.id)}
               isSelected={selectedCardIds.has(card.id)}
+              parentHighlighted={parentHighlights.cardIds.has(card.id)}
               isDragging={canvasInteractions.movingCardIds.has(card.id)}
               showSelectionControls={selectedCardIds.has(card.id) && pressedObject !== card.id}
-              parentHighlighted={parentHighlights.cardIds.has(card.id)}
               onSelect={(e) => canvasInteractions.handleStartCardDrag(card, e)}
               onUpdate={actions.handleCardUpdate}
               onAutoSize={actions.handleCardTextEdit}
@@ -1130,9 +1155,6 @@ export default function App() {
               onStartScale={(c, clientX) => canvasInteractions.handleStartCardScale(c, clientX)}
               onStartResize={(c, handle, e) => canvasInteractions.handleStartCardResize(c, handle, e)}
               isTinyThumbnail={!!card.bundleId && isTinyThumbnail(card)}
-              // ImageCanvasLayer is intentionally not mounted, so keep image
-              // cards on the DOM path even when they use thumbnails.
-              useCanvasImage={false}
               highQualityImage={(selectedCardIds.has(card.id) || promotedImageIds.has(card.id)) &&
                 (card.type === 'image' || card.type === 'web' || card.type === 'file') && !!card.image}
               crispRender={selectedCardIds.has(card.id)}

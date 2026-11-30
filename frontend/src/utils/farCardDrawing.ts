@@ -1,5 +1,5 @@
 import type { Card, Rect, Viewport } from '../types';
-import { imageCardFooterHeight, LINK_CARD_FOOTER_HEIGHT, CARD_SOURCE_HEIGHT, IMAGE_FOOTER_BACKGROUND } from './cardLayout';
+import { imageCardFooterHeight, LINK_CARD_FOOTER_HEIGHT, CARD_SOURCE_HEIGHT } from './cardLayout';
 import { getThumbnailUrl } from './thumbnail';
 import { isFeishuUrl } from './feishu';
 import type { FarImageCache, FarImageRequest } from './farImageCache';
@@ -38,10 +38,7 @@ export function drawFarCard(context: CanvasRenderingContext2D, card: Card, viewp
     context.fillStyle = '#77736c';
     context.fillRect(x + 3, y + 4, Math.max(3, width * 0.6), 1);
   }
-  if (card.type === 'image' && footer > 0) {
-    context.fillStyle = IMAGE_FOOTER_BACKGROUND;
-    context.fillRect(x, y + height - footer, width, footer);
-  }
+  if (card.type === 'image' || card.type === 'web') return;
   context.strokeStyle = accentColor || '#373633';
   // A fixed 1px border would obscure almost all image pixels at 1% zoom.
   context.lineWidth = Math.min(1, viewport.zoom * 3);

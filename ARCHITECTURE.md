@@ -41,6 +41,8 @@ DROP-IT/
 | 范围 | 主要位置 |
 | --- | --- |
 | 画布与对象界面 | `frontend/src/App.tsx`、`components/` |
+| 图片和链接卡片 | `frontend/src/components/card/MediaCard.tsx`、`CardBodyContent.tsx` |
+| 分支选中与连线动画 | `frontend/src/hooks/useBranchWave.ts`、`frontend/src/components/ParentLinkLines.tsx`、`ConnectionLine.tsx` |
 | 拖拽、粘贴与编辑 | `frontend/src/hooks/`、`frontend/src/utils/` |
 | 分组、连线、布局和视口 | `frontend/src/utils/` 中的几何与关系模块，以及对应 hooks |
 | 工作区保存与恢复 | 前端工作区 hooks/utils；`backend/routes/workspaces.py`、`recovery.py`；后端存储与 draft 服务 |
