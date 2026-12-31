@@ -4,11 +4,14 @@
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   })[char]);
 
+  const isImageElement = node => node instanceof HTMLImageElement
+    || (node?.nodeType === 1 && node.localName === 'img' && 'src' in node);
+
   // Read the current document at the gesture, including after SPA navigation.
   // Keep the native image/file formats and never wait for a network request.
   document.addEventListener('dragstart', event => {
     if (!event.isTrusted || !event.dataTransfer) return;
-    const image = event.composedPath().find(node => node instanceof HTMLImageElement);
+    const image = event.composedPath().find(isImageElement);
     if (!image) return;
     const data = event.dataTransfer;
     if (Array.from(data.types).some(type => type.replace(/^web /, '') === 'application/x-infinite-canvas+json')

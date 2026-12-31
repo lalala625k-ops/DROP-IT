@@ -31,7 +31,7 @@ export function offlineHtml(item) {
 }
 
 export function filename(title, extension) {
-  const safe = String(title || '图片').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').trim().replace(/[. ]+$/g, '').slice(0, 80) || '图片';
+  const safe = String(title || '图片').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').trim().replace(/^[. ]+|[. ]+$/g, '').slice(0, 80) || '图片';
   const name = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(safe) ? `图片_${safe}` : safe;
   return `${name}${extension === 'html' ? '-含出处' : ''}.${extension}`;
 }
