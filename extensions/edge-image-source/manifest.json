@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "图片带出处 · Edge",
-  "version": "1.1.0",
+  "name": "图片带出处 · Drop it",
+  "version": "1.2.0",
   "description": "拖入 Drop it 时携带图片所在文章；右键复制图片和出处，或保存带出处的离线图片页面。",
   "minimum_chrome_version": "109",
   "permissions": ["contextMenus", "scripting", "offscreen", "clipboardWrite", "storage", "downloads"],

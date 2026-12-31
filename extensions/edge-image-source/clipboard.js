@@ -1,8 +1,17 @@
 import { clipboardHtml } from './core.js';
 
+export function dataUrlToBlob(url) {
+  const match = /^data:(image\/png);base64,([A-Za-z0-9+/]+=*)$/.exec(url || '');
+  if (!match) throw new Error('图片数据无效。');
+  const bytes = atob(match[2]);
+  const pixels = new Uint8Array(bytes.length);
+  for (let index = 0; index < bytes.length; index++) pixels[index] = bytes.charCodeAt(index);
+  return new Blob([pixels], { type: match[1] });
+}
+
 export async function writeImageWithSource(item, png) {
   if (!navigator.clipboard?.write || !globalThis.ClipboardItem) {
-    throw new Error('此版本的 Edge 不支持多格式剪贴板，请更新浏览器。');
+    throw new Error('当前浏览器版本不支持多格式剪贴板，请更新浏览器。');
   }
   // One item with three representations; writing separately would overwrite them.
   const entry = new ClipboardItem({
@@ -13,8 +22,8 @@ export async function writeImageWithSource(item, png) {
   await navigator.clipboard.write([entry]);
 }
 
-// On Chromium versions that require a focused document, execute this in the
-// originating tab's isolated world. It must not depend on module imports.
+// On browsers that require a focused document, execute this in the originating
+// tab's isolated world. It must not depend on module imports.
 export async function writeInPage(html, sourceUrl) {
   try {
     if (!navigator.clipboard?.write || !globalThis.ClipboardItem) {

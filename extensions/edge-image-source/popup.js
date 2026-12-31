@@ -1,8 +1,9 @@
+import { ext, HOST_ORIGINS, hasHostPermissions } from './ext-api.js';
 import { webUrl } from './core.js';
-import { writeImageWithSource } from './clipboard.js';
+import { writeImageWithSource, dataUrlToBlob } from './clipboard.js';
 
 const $ = id => document.getElementById(id);
-const send = (type, fields = {}) => chrome.runtime.sendMessage({ target: 'background', type, ...fields });
+const send = (type, fields = {}) => ext.runtime.sendMessage({ target: 'background', type, ...fields });
 let busy = false;
 let itemId;
 
@@ -24,7 +25,13 @@ function updateLink() {
   else $('open-source').removeAttribute('href');
 }
 
+async function refreshPermissions(granted) {
+  const allowed = typeof granted === 'boolean' ? granted : await hasHostPermissions();
+  $('permission-banner').hidden = allowed;
+}
+
 async function refresh() {
+  await refreshPermissions();
   const state = await send('GET_STATE');
   if (!state.ok) throw new Error(state.error);
   showStatus(state.message || '在网页图片上右键开始。', state.state);
@@ -52,11 +59,26 @@ async function run(action) {
   }
 }
 
+$('grant-hosts').addEventListener('click', () => {
+  if (busy || !ext.permissions?.request) return;
+  // Request permissions synchronously within the click turn so browsers preserve the user gesture.
+  const request = ext.permissions.request({ origins: HOST_ORIGINS });
+  run(async () => {
+    const granted = await request;
+    await refreshPermissions(granted);
+    if (granted) {
+      showStatus('已授权访问网页；刷新已打开的网页后拖图即可携带出处。', 'copied');
+    } else {
+      showStatus('未授予网页访问权限，部分网站可能无法自动带出处或读取图片。', 'ready');
+    }
+  });
+});
+
 $('source').addEventListener('input', updateLink);
 $('copy').addEventListener('click', () => run(async () => {
   const response = await send('GET_DATA', { sourceUrl: sourceUrl(), itemId });
   if (!response.ok) throw new Error(response.error);
-  const png = await fetch(response.item.dataUrl).then(result => result.blob());
+  const png = dataUrlToBlob(response.item.dataUrl);
   await writeImageWithSource(response.item, png);
   const marked = await send('COPIED', { itemId });
   if (!marked.ok) throw new Error(marked.error);
@@ -77,7 +99,25 @@ $('clear').addEventListener('click', () => run(async () => {
   await refresh();
 }));
 
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'session' && (changes.state || changes.message) && !busy) refresh().catch(error => showStatus(error.message, 'error'));
+ext.storage.onChanged.addListener((changes, area) => {
+  if (area === 'session' && (changes.state || changes.message) && !busy) {
+    (async () => {
+      try { await refresh(); }
+      catch (error) { showStatus(error.message, 'error'); }
+    })();
+  }
 });
-refresh().catch(error => showStatus(error.message, 'error'));
+
+for (const event of [ext.permissions?.onAdded, ext.permissions?.onRemoved]) {
+  event?.addListener(() => {
+    (async () => {
+      try { await refreshPermissions(); }
+      catch {}
+    })();
+  });
+}
+
+(async () => {
+  try { await refresh(); }
+  catch (error) { showStatus(error.message, 'error'); }
+})();
