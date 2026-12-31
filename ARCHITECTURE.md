@@ -23,7 +23,7 @@ DROP-IT/
 │   ├── Template/             # 公共操作说明模板
 │   └── *.py                  # 原生截图、文件来源、窗口及启动会话模块
 ├── extensions/
-│   └── edge-image-source/    # 可选的 Edge 图片来源扩展
+│   └── edge-image-source/    # 可选的浏览器图片来源扩展（Edge / Chrome / Firefox）
 ├── scripts/
 │   ├── bootstrap/           # 源码环境准备及共用 Windows 运行组件检查
 │   ├── installer/           # NSIS 一键安装模板
@@ -49,7 +49,7 @@ DROP-IT/
 | 网页标题、封面与来源 | `backend/services/scraper_service.py`、`scrapers/` 和来源识别服务 |
 | 桌面截图来源 | `desktop/screenshot_*.py`、`source_*.py`、`browser_snapshot.py` |
 | 本地文件卡与预览 | `desktop/file_*.py`、`pdf_previews.py` 及前端对应卡片组件 |
-| 浏览器拖图来源扩展 | `extensions/edge-image-source/` |
+| 浏览器拖图来源扩展（Edge / Chrome / Firefox） | `extensions/edge-image-source/` |
 | 源码启动与运行组件 | `Start-DropIt.bat`、`scripts/bootstrap/`、`desktop/runtime_setup.py` |
 | Windows 发布包与安装 | `build_desktop.ps1`、`scripts/build_dropit_installer.py`、`scripts/installer/dropit.nsi` |
 

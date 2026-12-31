@@ -63,6 +63,7 @@ test.md
 *.log
 *.lnk
 /extensions/*.zip
+/extensions/*.xpi
 coverage/
 .pytest_cache/
 .mypy_cache/
